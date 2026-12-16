@@ -1,0 +1,7 @@
+[workspace]
+members = ["app", "first", "second", "shapes"]
+resolver = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
