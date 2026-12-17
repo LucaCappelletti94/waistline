@@ -20,5 +20,13 @@ macro_rules! large_enum {
     };
 }
 
-large_enum!(CoreLarge, Clone, PartialEq);
-large_enum!(WaistlineLarge, waistline::Clone, waistline::PartialEq);
+large_enum!(CoreLarge, Clone, PartialEq, Eq, PartialOrd, Ord, Debug);
+large_enum!(
+    WaistlineLarge,
+    waistline::Clone,
+    waistline::PartialEq,
+    Eq,
+    waistline::PartialOrd,
+    waistline::Ord,
+    waistline::Debug
+);

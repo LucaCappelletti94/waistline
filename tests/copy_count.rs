@@ -1,4 +1,4 @@
-//! Two crates calling `clone` and `eq` on a large enum link two copies of core's impls and one of waistline's.
+//! Two crates calling every derived method on a large enum link two copies of core's impls and one of waistline's.
 
 use std::{collections::HashMap, env, path::Path, process::Command};
 
@@ -48,14 +48,30 @@ fn waistline_impls_are_linked_once() {
     }
     let count = |name: &str| copies.get(name).copied().unwrap_or_default();
 
-    assert_eq!(count("<shapes::CoreLarge as core::clone::Clone>::clone"), 2);
-    assert_eq!(count("<shapes::CoreLarge as core::cmp::PartialEq>::eq"), 2);
-    assert_eq!(
-        count("<shapes::WaistlineLarge as core::clone::Clone>::clone"),
-        1
-    );
-    assert_eq!(
-        count("<shapes::WaistlineLarge as core::cmp::PartialEq>::eq"),
-        1
-    );
+    // Core's `partial_cmp` is inlined into both callers, so it leaves no symbol to count.
+    for method in [
+        "core::clone::Clone>::clone",
+        "core::cmp::PartialEq>::eq",
+        "core::cmp::Ord>::cmp",
+        "core::fmt::Debug>::fmt",
+    ] {
+        assert_eq!(
+            count(&format!("<shapes::CoreLarge as {method}")),
+            2,
+            "{method}"
+        );
+    }
+    for method in [
+        "core::clone::Clone>::clone",
+        "core::cmp::PartialEq>::eq",
+        "core::cmp::PartialOrd>::partial_cmp",
+        "core::cmp::Ord>::cmp",
+        "core::fmt::Debug>::fmt",
+    ] {
+        assert_eq!(
+            count(&format!("<shapes::WaistlineLarge as {method}")),
+            1,
+            "{method}"
+        );
+    }
 }

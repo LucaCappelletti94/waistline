@@ -39,10 +39,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: "1.71"
-      - run: cargo test --locked --release --test differential
+      - name: Lock the lowest dependency versions Cargo.toml accepts
+        run: |
+          cargo update -p syn --precise 3.0.0
+          cargo update -p quote --precise 1.0.35
+          cargo update -p proc-macro2 --precise 1.0.91
+      - run: cargo test --release --test differential
         env:
           RUSTFLAGS: --cfg waistline_msrv
-      - run: cargo test --locked --release --doc
+      - run: cargo test --release --doc
 
   coverage:
     runs-on: ubuntu-latest
@@ -55,7 +60,10 @@ jobs:
       - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-llvm-cov
+      # Nightly words rustc's diagnostics differently, and the stable job checks the pinned stderr.
       - run: cargo llvm-cov --release --all-targets --no-report
+        env:
+          TRYBUILD: overwrite
       - run: cargo llvm-cov --release --doc --no-report
       - run: mkdir -p target/coverage
       - run: cargo llvm-cov report --release --doctests --lcov --output-path target/coverage/lcov.info

@@ -3,21 +3,21 @@ name = "waistline"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.71"
-description = "Clone, PartialEq, PartialOrd, Ord and Debug derives without #[inline], so a large type's impls are compiled once"
+description = "Clone, PartialEq, PartialOrd, Ord and Debug derives without #[inline], so a large non-generic type's impls are compiled once"
 repository = "https://github.com/LucaCappelletti94/waistline"
 license = "MIT"
 readme = "README.md"
 keywords = ["derive", "inline", "binary-size", "codegen", "compile-time"]
-categories = ["development-tools::procedural-macro-helpers", "rust-patterns"]
-exclude = ["/plans", "/.github", "/tests/copy_count.rs"]
+categories = ["rust-patterns"]
+exclude = ["/plans", "/.github", "/tests/copy_count.rs", "/tests/foreign"]
 
 [lib]
 proc-macro = true
 
 [dependencies]
-proc-macro2 = "1.0.107"
-quote = "1.0.47"
-syn = { version = "3.0.10", default-features = false, features = [
+proc-macro2 = "1.0.91"
+quote = "1.0.35"
+syn = { version = "3.0.0", default-features = false, features = [
     "clone-impls",
     "derive",
     "full",
@@ -29,6 +29,7 @@ syn = { version = "3.0.10", default-features = false, features = [
 
 [dev-dependencies]
 trybuild = "1.0.111"
+waistline-foreign = { path = "tests/foreign" }
 
 [lints.rust]
 unsafe_code = "forbid"

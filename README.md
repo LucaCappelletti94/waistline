@@ -8,7 +8,7 @@
 
 `Clone`, `PartialEq`, `PartialOrd`, `Ord` and `Debug` derives that generate the impls of core's derives without `#[inline]`.
 
-Core marks every derived method `#[inline]`, so each crate calling `clone` or `eq` on a large type compiles and links its own copy of the body. Derived with `waistline`, the body is compiled once, in the crate defining the type. Switching a type is an edit of its derive list.
+Core marks every derived method `#[inline]`, so each crate calling `clone` or `eq` on a large type compiles and links its own copy of the body. Derived with `waistline`, a non-generic type's body is compiled once, in the crate defining it, while a generic type's body is still compiled in each crate that instantiates it. Switching a type is an edit of its derive list.
 
 ```rust
 #[derive(

@@ -205,7 +205,12 @@ dependencies = [
  "quote",
  "syn",
  "trybuild",
+ "waistline-foreign",
 ]
+
+[[package]]
+name = "waistline-foreign"
+version = "0.0.0"
 
 [[package]]
 name = "winapi-util"
