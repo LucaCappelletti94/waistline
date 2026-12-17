@@ -32,6 +32,18 @@ jobs:
       - run: cargo test --release --all-targets
       - run: cargo test --release --doc
 
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: "1.71"
+      - run: cargo test --locked --release --test differential
+        env:
+          RUSTFLAGS: --cfg waistline_msrv
+      - run: cargo test --locked --release --doc
+
   coverage:
     runs-on: ubuntu-latest
     steps:

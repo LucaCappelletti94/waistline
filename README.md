@@ -4,6 +4,7 @@
 [![Codecov](https://codecov.io/gh/LucaCappelletti94/waistline/graph/badge.svg)](https://codecov.io/gh/LucaCappelletti94/waistline)
 [![crates.io](https://img.shields.io/crates/v/waistline.svg)](https://crates.io/crates/waistline)
 [![docs.rs](https://docs.rs/waistline/badge.svg)](https://docs.rs/waistline)
+[![MSRV](https://img.shields.io/badge/rustc-1.71+-blue.svg)](https://blog.rust-lang.org/2023/07/13/Rust-1.71.0.html)
 
 `Clone`, `PartialEq`, `PartialOrd`, `Ord` and `Debug` derives that generate the impls of core's derives without `#[inline]`.
 
