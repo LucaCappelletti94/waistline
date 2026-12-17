@@ -11,6 +11,15 @@ pub trait Family {
 
 pub trait Visitor<T> {}
 
+/// Imported under a primitive's name next to derived types, which must still mean the primitive.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub struct Shadow;
+
+impl Shadow {
+    pub const LOW: u8 = 3;
+    pub const FIRST: isize = 1;
+}
+
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct Strings;
 
@@ -229,6 +238,8 @@ twins!(
     ],
 );
 
+// Core's derives reject this shape before Rust 1.80, so the MSRV job compiles without it.
+#[cfg(not(waistline_msrv))]
 twins!(
     total higher_ranked_projection: Views<crate::Strings>,
     {
@@ -339,11 +350,10 @@ twins!(
 twins!(
     total linted_discriminants: Linted,
     {
-        #[expect(clippy::identity_op, reason = "the discriminant is linted once, where it is written")]
         #[repr(u8)]
         pub enum Linted {
             Parenthesized(String) = (5),
-            Sum(u8) = 3 + 0,
+            Sum(u8) = 1 + 2,
         }
     },
     [Linted::Parenthesized("a".into()), Linted::Sum(1), Linted::Sum(0)],
@@ -354,17 +364,18 @@ twins!(
     {
         #[repr(u8)]
         pub enum Shadowed {
-            Low(String) = 3,
-            High { flag: core::primitive::bool } = 1,
+            Low(String) = u8::LOW,
+            High { flag: core::primitive::bool, marker: bool } = 1,
         }
 
-        #[expect(non_camel_case_types, dead_code, reason = "shadows a primitive the derives name")]
-        pub type u8 = ();
-
-        #[expect(non_camel_case_types, dead_code, reason = "shadows a primitive the derives name")]
-        pub type bool = ();
+        pub use crate::Shadow as u8;
+        pub use crate::Shadow as bool;
     },
-    [Shadowed::Low("a".into()), Shadowed::High { flag: true }, Shadowed::High { flag: false }],
+    [
+        Shadowed::Low("a".into()),
+        Shadowed::High { flag: true, marker: crate::Shadow },
+        Shadowed::High { flag: false, marker: crate::Shadow },
+    ],
 );
 
 twins!(
@@ -372,11 +383,10 @@ twins!(
     {
         pub enum Ranks {
             Second = 2,
-            First = 1,
+            First = isize::FIRST,
         }
 
-        #[expect(non_camel_case_types, dead_code, reason = "shadows a primitive the derives name")]
-        pub type isize = ();
+        pub use crate::Shadow as isize;
     },
     [Ranks::Second, Ranks::First],
 );

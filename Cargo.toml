@@ -1,8 +1,8 @@
 [package]
 name = "waistline"
 version = "0.1.0"
-edition = "2024"
-rust-version = "1.88"
+edition = "2021"
+rust-version = "1.71"
 description = "Clone, PartialEq, PartialOrd, Ord and Debug derives without #[inline], so a large type's impls are compiled once"
 repository = "https://github.com/LucaCappelletti94/waistline"
 license = "MIT"
@@ -28,10 +28,11 @@ syn = { version = "3.0.10", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-trybuild = "1.0.128"
+trybuild = "1.0.111"
 
 [lints.rust]
 unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(waistline_msrv)"] }
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

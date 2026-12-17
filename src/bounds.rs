@@ -1,9 +1,10 @@
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::{
-    GenericParam, Generics, Ident, TraitBound, Type, TypeMacro, TypePath, parse_quote,
+    parse_quote,
     spanned::Spanned,
     visit::{self, Visit},
+    GenericParam, Generics, Ident, TraitBound, Type, TypeMacro, TypePath,
 };
 
 /// Adds core's derive bounds, `bound` on every type parameter and on every field type projecting one.
@@ -54,16 +55,19 @@ struct Projections<'a> {
 impl<'ast> Visit<'ast> for Projections<'_> {
     fn visit_type(&mut self, ty: &'ast Type) {
         let depth = self.binders.len();
-        if let Type::FnPtr(fn_ptr) = ty
-            && let Some(lifetimes) = &fn_ptr.lifetimes
-        {
-            self.binders.extend(lifetimes.lifetimes.iter().cloned());
-        }
-        if let Type::Path(path) = ty
-            && path.path.segments.len() > 1
-            && self.parameters.contains(&path.path.segments[0].ident)
-        {
-            self.found.push((self.binders.clone(), path.clone()));
+        match ty {
+            Type::FnPtr(fn_ptr) => {
+                if let Some(lifetimes) = &fn_ptr.lifetimes {
+                    self.binders.extend(lifetimes.lifetimes.iter().cloned());
+                }
+            }
+            Type::Path(path)
+                if path.path.segments.len() > 1
+                    && self.parameters.contains(&path.path.segments[0].ident) =>
+            {
+                self.found.push((self.binders.clone(), path.clone()));
+            }
+            _ => {}
         }
         visit::visit_type(self, ty);
         self.binders.truncate(depth);

@@ -1,8 +1,8 @@
 use proc_macro2::{Group, Span, TokenStream, TokenTree};
-use quote::{ToTokens, format_ident, quote};
+use quote::{format_ident, quote, ToTokens};
 use syn::{
-    Attribute, Data, DeriveInput, Error, Expr, Fields, Ident, Meta, Result, Token, ext::IdentExt,
-    punctuated::Punctuated,
+    ext::IdentExt, punctuated::Punctuated, Attribute, Data, DeriveInput, Error, Expr, Fields,
+    Ident, Meta, Result, Token,
 };
 
 use crate::bounds;
@@ -155,8 +155,9 @@ impl Repr {
                 let path = meta.path();
                 if path.is_ident("packed") {
                     repr.packed = true;
-                } else if let Some(ident) = path.get_ident()
-                    && INTEGER_REPRS.contains(&ident.to_string().as_str())
+                } else if let Some(ident) = path
+                    .get_ident()
+                    .filter(|ident| INTEGER_REPRS.contains(&ident.to_string().as_str()))
                 {
                     repr.integer = Some(ident.clone());
                 }

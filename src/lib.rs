@@ -5,7 +5,7 @@ mod expand;
 
 use expand::Derive;
 use proc_macro::TokenStream;
-use syn::{DeriveInput, parse_macro_input};
+use syn::{parse_macro_input, DeriveInput};
 
 /// Derives `Clone` with core's semantics, without `#[inline]`.
 #[proc_macro_derive(Clone)]
