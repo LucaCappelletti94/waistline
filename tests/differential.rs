@@ -405,6 +405,57 @@ twins!(
 );
 
 twins!(
+    total self_discriminant: Selfish,
+    {
+        #[repr(u8)]
+        pub enum Selfish {
+            Above(String) = Self::BASE + 2,
+            Base(String) = Self::BASE,
+            Below(String),
+        }
+
+        impl Selfish {
+            const BASE: u8 = 4;
+        }
+    },
+    [Selfish::Above("a".into()), Selfish::Base("a".into()), Selfish::Base("b".into()), Selfish::Below("a".into())],
+);
+
+mod foreign_discriminants {
+    pub mod core_derives {
+        waistline_foreign::ranked!(Ranked, Clone, PartialEq, Eq, PartialOrd, Ord, Debug);
+
+        pub fn values() -> Vec<Ranked> {
+            vec![Ranked::High(0), Ranked::Low(1), Ranked::Low(0)]
+        }
+    }
+
+    pub mod waistline_derives {
+        waistline_foreign::ranked!(
+            Ranked,
+            waistline::Clone,
+            waistline::PartialEq,
+            Eq,
+            waistline::PartialOrd,
+            waistline::Ord,
+            waistline::Debug
+        );
+
+        pub fn values() -> Vec<Ranked> {
+            vec![Ranked::High(0), Ranked::Low(1), Ranked::Low(0)]
+        }
+    }
+}
+
+#[test]
+fn foreign_discriminants() {
+    check_total(
+        &foreign_discriminants::core_derives::values(),
+        &foreign_discriminants::waistline_derives::values(),
+    );
+}
+
+twins!(
     total unsigned_fieldless_discriminants: Wide,
     { #[repr(u8)] pub enum Wide { Top = 255, Bottom = 0 } },
     [Wide::Top, Wide::Bottom],
@@ -515,4 +566,36 @@ pub enum Never {}
 fn empty_enum_implements_every_trait() {
     fn implements<T: Clone + Ord + Debug>() {}
     implements::<Never>();
+}
+
+/// Clippy accepts core's `Hash` and `Ord` next to waistline's `PartialEq` and `PartialOrd` only on derived impls.
+#[derive(waistline::Clone, waistline::PartialEq, Eq, Hash, waistline::PartialOrd, Ord)]
+pub struct CoreHashAndOrd(String);
+
+/// Clippy accepts core's `Copy` next to waistline's `Clone` only on a derived impl.
+#[derive(waistline::Clone, Copy)]
+pub struct CoreCopy(u8);
+
+/// Clippy accepts core's `PartialOrd` next to waistline's `Ord` only on derived impls.
+#[derive(Clone, PartialEq, Eq, PartialOrd, waistline::Ord)]
+pub struct CorePartialOrd(String);
+
+#[test]
+fn mixed_derives_agree() {
+    use std::hash::BuildHasher;
+
+    fn duplicate<T: Clone>(value: &T) -> T {
+        value.clone()
+    }
+
+    let hasher = std::collections::hash_map::RandomState::new();
+    let (left, right) = (CoreHashAndOrd("a".into()), CoreHashAndOrd("a".into()));
+    assert!(left == right.clone());
+    assert_eq!(hasher.hash_one(&left), hasher.hash_one(&right));
+    assert_eq!(left.partial_cmp(&right), Some(left.cmp(&right)));
+
+    let (low, high) = (CorePartialOrd("a".into()), CorePartialOrd("b".into()));
+    assert_eq!(low.partial_cmp(&high), Some(low.cmp(&high)));
+    let copy = CoreCopy(1);
+    assert_eq!(duplicate(&copy).0, copy.0);
 }

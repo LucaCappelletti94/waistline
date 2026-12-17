@@ -1,8 +1,8 @@
 use proc_macro2::{Group, Span, TokenStream, TokenTree};
-use quote::{format_ident, quote, ToTokens};
+use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::{
-    ext::IdentExt, punctuated::Punctuated, Attribute, Data, DeriveInput, Error, Expr, Fields,
-    Ident, Meta, Result, Token,
+    ext::IdentExt, punctuated::Punctuated, spanned::Spanned, Attribute, Data, DeriveInput, Error,
+    Expr, Fields, Ident, Meta, Result, Token,
 };
 
 use crate::bounds;
@@ -66,8 +66,9 @@ impl Derive {
                 .iter()
                 .map(|variant| {
                     let name = &variant.ident;
+                    let path_name = at_call_site_ident(name);
                     Arm {
-                        path: quote!(Self::#name),
+                        path: quote!(Self::#path_name),
                         name,
                         fields: &variant.fields,
                         discriminant: variant.discriminant.as_ref().map(|(_, value)| value),
@@ -96,6 +97,7 @@ impl Derive {
             )
         })?;
         let (impl_generics, type_generics, where_clause) = generics.split_for_impl();
+        let self_type = at_call_site_ident(ident);
 
         let method = match self {
             Self::Clone => {
@@ -134,7 +136,7 @@ impl Derive {
         };
         Ok(quote! {
             #[automatically_derived]
-            impl #impl_generics #trait_path for #ident #type_generics #where_clause {
+            impl #impl_generics #trait_path for #self_type #type_generics #where_clause {
                 #method
             }
         })
@@ -176,9 +178,17 @@ struct Arm<'a> {
 }
 
 impl Arm<'_> {
+    /// One binding per field, located at the field's type so errors about it point there.
     fn bindings(&self, prefix: &str) -> Vec<Ident> {
-        (0..self.fields.len())
-            .map(|index| format_ident!("__{prefix}_{index}"))
+        self.fields
+            .iter()
+            .enumerate()
+            .map(|(index, field)| {
+                format_ident!(
+                    "__{prefix}_{index}",
+                    span = Span::call_site().located_at(field.ty.span())
+                )
+            })
             .collect()
     }
 
@@ -187,7 +197,11 @@ impl Arm<'_> {
         let path = &self.path;
         match self.fields {
             Fields::Named(fields) => {
-                let names = fields.named.iter().map(|field| &field.ident);
+                let names = fields
+                    .named
+                    .iter()
+                    .filter_map(|field| field.ident.as_ref())
+                    .map(at_call_site_ident);
                 quote!(#path { #(#names: #parts),* })
             }
             Fields::Unnamed(_) => quote!(#path(#(#parts),*)),
@@ -232,7 +246,7 @@ impl Shape<'_> {
             let pattern = arm.build(&bindings);
             let clones: Vec<TokenStream> = bindings
                 .iter()
-                .map(|binding| quote!(::core::clone::Clone::clone(#binding)))
+                .map(|binding| quote_spanned!(binding.span()=> ::core::clone::Clone::clone(#binding)))
                 .collect();
             let value = arm.build(&clones);
             quote!(#pattern => #value,)
@@ -245,8 +259,11 @@ impl Shape<'_> {
             .iter()
             .filter_map(|arm| {
                 arm.pair_arm(
-                    |left, right| quote!(#left == #right),
-                    |left, right, rest| quote!(#left == #right && #rest),
+                    |left, right| quote_spanned!(left.span()=> *#left == *#right),
+                    |left, right, rest| {
+                        let equal = quote_spanned!(left.span()=> *#left == *#right);
+                        quote!(#equal && #rest)
+                    },
                 )
             })
             .collect();
@@ -273,10 +290,11 @@ impl Shape<'_> {
             .iter()
             .filter_map(|arm| {
                 arm.pair_arm(
-                    |left, right| quote!(#method(#left, #right)),
+                    |left, right| quote_spanned!(left.span()=> #method(#left, #right)),
                     |left, right, rest| {
+                        let compare = quote_spanned!(left.span()=> #method(#left, #right));
                         quote! {
-                            match #method(#left, #right) {
+                            match #compare {
                                 #equal => #rest,
                                 __cmp => __cmp,
                             }
@@ -290,7 +308,7 @@ impl Shape<'_> {
             (1, true) => equal.clone(),
             (1, false) => quote!(match (self, other) { #(#pair_arms)* }),
             (_, empty) => {
-                let (constants, keys) = self.discriminants();
+                let (discriminants, keys) = self.discriminants();
                 let key_arms: Vec<TokenStream> = self
                     .arms
                     .iter()
@@ -300,14 +318,14 @@ impl Shape<'_> {
                         quote!(#path { .. } => #key,)
                     })
                     .collect();
-                let by_discriminant = quote! {
+                let by_discriminant = quote! {{
+                    #discriminants
                     #method(&match self { #(#key_arms)* }, &match other { #(#key_arms)* })
-                };
+                }};
                 if empty {
-                    quote!(#constants #by_discriminant)
+                    by_discriminant
                 } else {
                     quote! {
-                        #constants
                         match (self, other) {
                             #(#pair_arms)*
                             _ => #by_discriminant,
@@ -318,7 +336,7 @@ impl Shape<'_> {
         }
     }
 
-    /// Constants for explicit discriminants and the ordering key of every variant.
+    /// Bindings for explicit discriminants and the ordering key of every variant.
     fn discriminants(&self) -> (TokenStream, Vec<TokenStream>) {
         if self.arms.iter().all(|arm| arm.discriminant.is_none()) {
             let keys = (0..self.arms.len()).map(|index| quote!(#index)).collect();
@@ -329,9 +347,9 @@ impl Shape<'_> {
             |integer| quote!(::core::primitive::#integer),
         );
         let names: Vec<Ident> = (0..self.arms.len())
-            .map(|index| format_ident!("__WAISTLINE_DISCRIMINANT_{index}"))
+            .map(|index| format_ident!("__discriminant_{index}"))
             .collect();
-        let constants = self.arms.iter().enumerate().map(|(index, arm)| {
+        let bindings = self.arms.iter().enumerate().map(|(index, arm)| {
             let name = &names[index];
             let value = match (arm.discriminant, index.checked_sub(1)) {
                 (Some(value), _) => at_call_site(value.to_token_stream()),
@@ -341,11 +359,11 @@ impl Shape<'_> {
                     quote!(#previous + 1)
                 }
             };
-            quote!(const #name: #integer = #value;)
+            quote!(let #name: #integer = #value;)
         });
-        let constants = quote!(#(#constants)*);
+        let bindings = quote!(#(#bindings)*);
         (
-            constants,
+            bindings,
             names.iter().map(ToTokens::to_token_stream).collect(),
         )
     }
@@ -358,7 +376,7 @@ impl Shape<'_> {
             // `&&` on the last field keeps an unsized last field printable, as in core.
             let values = bindings.iter().enumerate().map(|(index, binding)| {
                 if index + 1 == bindings.len() {
-                    quote!(&#binding)
+                    quote_spanned!(binding.span()=> &#binding)
                 } else {
                     binding.to_token_stream()
                 }
@@ -391,6 +409,8 @@ impl Shape<'_> {
 }
 
 /// Gives a copied discriminant the derive's span, as lints already check it where the user wrote it.
+///
+/// `$crate` keeps its span, which names the crate of the macro that wrote it.
 fn at_call_site(tokens: TokenStream) -> TokenStream {
     tokens
         .into_iter()
@@ -400,10 +420,18 @@ fn at_call_site(tokens: TokenStream) -> TokenStream {
                 copy.set_span(Span::call_site());
                 TokenTree::Group(copy)
             }
+            TokenTree::Ident(ident) if ident == "$crate" => TokenTree::Ident(ident),
             mut token => {
                 token.set_span(Span::call_site());
                 token
             }
         })
         .collect()
+}
+
+/// Names a user's item at the derive's span, which keeps lints such as `deprecated` off the generated code.
+fn at_call_site_ident(ident: &Ident) -> Ident {
+    let mut ident = ident.clone();
+    ident.set_span(Span::call_site());
+    ident
 }

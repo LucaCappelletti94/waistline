@@ -1,0 +1,73 @@
+error[E0277]: the trait bound `NoTraits: Clone` is not satisfied
+  --> tests/ui/missing_impl.rs:11:16
+   |
+ 4 |     waistline::Clone,
+   |     ---------------- in this derive macro expansion
+...
+11 |     pub inner: NoTraits,
+   |                ^^^^^^^^ the trait `Clone` is not implemented for `NoTraits`
+   |
+   = note: this error originates in the derive macro `waistline::Clone` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `NoTraits` with `#[derive(Clone)]`
+   |
+ 1 + #[derive(Clone)]
+ 2 | pub struct NoTraits;
+   |
+
+error[E0369]: binary operation `==` cannot be applied to type `NoTraits`
+  --> tests/ui/missing_impl.rs:11:16
+   |
+ 5 |     waistline::PartialEq,
+   |     -------------------- in this derive macro expansion
+...
+11 |     pub inner: NoTraits,
+   |                ^^^^^^^^
+   |
+note: an implementation of `PartialEq` might be missing for `NoTraits`
+  --> tests/ui/missing_impl.rs:1:1
+   |
+ 1 | pub struct NoTraits;
+   | ^^^^^^^^^^^^^^^^^^^ must implement `PartialEq`
+   = note: this error originates in the derive macro `waistline::PartialEq` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `NoTraits` with `#[derive(PartialEq)]`
+   |
+ 1 + #[derive(PartialEq)]
+ 2 | pub struct NoTraits;
+   |
+
+error[E0277]: can't compare `NoTraits` with `_`
+  --> tests/ui/missing_impl.rs:11:16
+   |
+ 6 |     waistline::PartialOrd,
+   |     ---------------------
+   |     |
+   |     required by a bound introduced by this call
+   |     in this derive macro expansion
+...
+11 |     pub inner: NoTraits,
+   |                ^^^^^^^^ no implementation for `NoTraits < _` and `NoTraits > _`
+   |
+help: the trait `PartialOrd<_>` is not implemented for `NoTraits`
+  --> tests/ui/missing_impl.rs:1:1
+   |
+ 1 | pub struct NoTraits;
+   | ^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the derive macro `waistline::PartialOrd` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `NoTraits` doesn't implement `Debug`
+  --> tests/ui/missing_impl.rs:11:16
+   |
+ 7 |     waistline::Debug,
+   |     ---------------- in this derive macro expansion
+...
+11 |     pub inner: NoTraits,
+   |                ^^^^^^^^ the trait `Debug` is not implemented for `NoTraits`
+   |
+   = note: required for `&NoTraits` to implement `Debug`
+   = note: required for the cast from `&&NoTraits` to `&dyn Debug`
+   = note: this error originates in the derive macro `waistline::Debug` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `NoTraits` with `#[derive(Debug)]`
+   |
+ 1 + #[derive(Debug)]
+ 2 | pub struct NoTraits;
+   |
