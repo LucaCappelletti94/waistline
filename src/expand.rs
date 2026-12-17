@@ -1,4 +1,4 @@
-use proc_macro2::TokenStream;
+use proc_macro2::{Group, Span, TokenStream, TokenTree};
 use quote::{ToTokens, format_ident, quote};
 use syn::{
     Attribute, Data, DeriveInput, Error, Expr, Fields, Ident, Meta, Result, Token, ext::IdentExt,
@@ -104,7 +104,7 @@ impl Derive {
             }
             Self::PartialEq => {
                 let body = shape.eq_body();
-                quote!(fn eq(&self, other: &Self) -> bool { #body })
+                quote!(fn eq(&self, other: &Self) -> ::core::primitive::bool { #body })
             }
             Self::PartialOrd => {
                 let body = shape.order_body(
@@ -323,17 +323,17 @@ impl Shape<'_> {
             let keys = (0..self.arms.len()).map(|index| quote!(#index)).collect();
             return (TokenStream::new(), keys);
         }
-        let integer = self
-            .integer
-            .as_ref()
-            .map_or_else(|| quote!(isize), ToTokens::to_token_stream);
+        let integer = self.integer.as_ref().map_or_else(
+            || quote!(::core::primitive::isize),
+            |integer| quote!(::core::primitive::#integer),
+        );
         let names: Vec<Ident> = (0..self.arms.len())
             .map(|index| format_ident!("__WAISTLINE_DISCRIMINANT_{index}"))
             .collect();
         let constants = self.arms.iter().enumerate().map(|(index, arm)| {
             let name = &names[index];
             let value = match (arm.discriminant, index.checked_sub(1)) {
-                (Some(value), _) => value.to_token_stream(),
+                (Some(value), _) => at_call_site(value.to_token_stream()),
                 (None, None) => quote!(0),
                 (None, Some(previous)) => {
                     let previous = &names[previous];
@@ -387,4 +387,22 @@ impl Shape<'_> {
             quote!(#pattern => #body,)
         })
     }
+}
+
+/// Gives a copied discriminant the derive's span, as lints already check it where the user wrote it.
+fn at_call_site(tokens: TokenStream) -> TokenStream {
+    tokens
+        .into_iter()
+        .map(|token| match token {
+            TokenTree::Group(group) => {
+                let mut copy = Group::new(group.delimiter(), at_call_site(group.stream()));
+                copy.set_span(Span::call_site());
+                TokenTree::Group(copy)
+            }
+            mut token => {
+                token.set_span(Span::call_site());
+                token
+            }
+        })
+        .collect()
 }

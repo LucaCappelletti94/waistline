@@ -34,7 +34,11 @@ Keep core's derives for `Eq`, `Hash` and `Default`, and for `Copy` types and fie
 
 ## Differences from core
 
-The output of `{:?}` and `{:#?}`, the ordering of variants and the bounds on generic parameters are those of core. Unions and `#[repr(packed)]` types are rejected. `waistline::PartialEq` does not implement `StructuralPartialEq`, so a constant of the type cannot be a match pattern.
+The output of `{:?}` and `{:#?}`, the ordering of variants and the bounds on generic parameters are those of core.
+
+- Unions and `#[repr(packed)]` types are rejected.
+- A field read only by `waistline::Clone` or `waistline::Debug` may escape the `dead_code` lint, which ignores the field reads of core's derives.
+- `waistline::PartialEq` does not implement `StructuralPartialEq`, so a constant of the type cannot be a match pattern.
 
 ```rust,compile_fail
 #[derive(waistline::PartialEq, Eq)]

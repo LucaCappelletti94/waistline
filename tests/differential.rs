@@ -1,5 +1,7 @@
 //! Every shape is declared twice, with core's derives and with waistline's, and the twins must agree.
 
+#![deny(unused_parens)]
+
 use core::fmt::Debug;
 
 pub trait Family {
@@ -332,6 +334,64 @@ twins!(
     total fieldless_discriminants: Code,
     { pub enum Code { Start, A = 3, B = 1, C, Top = 1 << 20, Bottom = -7 } },
     [Code::Start, Code::A, Code::B, Code::C, Code::Top, Code::Bottom],
+);
+
+twins!(
+    total linted_discriminants: Linted,
+    {
+        #[expect(clippy::identity_op, reason = "the discriminant is linted once, where it is written")]
+        #[repr(u8)]
+        pub enum Linted {
+            Parenthesized(String) = (5),
+            Sum(u8) = 3 + 0,
+        }
+    },
+    [Linted::Parenthesized("a".into()), Linted::Sum(1), Linted::Sum(0)],
+);
+
+twins!(
+    total shadowed_primitives: Shadowed,
+    {
+        #[repr(u8)]
+        pub enum Shadowed {
+            Low(String) = 3,
+            High { flag: core::primitive::bool } = 1,
+        }
+
+        #[expect(non_camel_case_types, dead_code, reason = "shadows a primitive the derives name")]
+        pub type u8 = ();
+
+        #[expect(non_camel_case_types, dead_code, reason = "shadows a primitive the derives name")]
+        pub type bool = ();
+    },
+    [Shadowed::Low("a".into()), Shadowed::High { flag: true }, Shadowed::High { flag: false }],
+);
+
+twins!(
+    total shadowed_isize: Ranks,
+    {
+        pub enum Ranks {
+            Second = 2,
+            First = 1,
+        }
+
+        #[expect(non_camel_case_types, dead_code, reason = "shadows a primitive the derives name")]
+        pub type isize = ();
+    },
+    [Ranks::Second, Ranks::First],
+);
+
+twins!(
+    total expression_in_type: Buffer,
+    {
+        pub struct Buffer {
+            pub bytes: [core::primitive::u8; {
+                const LEN: usize = 2;
+                LEN
+            }],
+        }
+    },
+    [Buffer { bytes: [1, 2] }, Buffer { bytes: [0, 9] }],
 );
 
 twins!(

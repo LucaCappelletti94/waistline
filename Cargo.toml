@@ -9,7 +9,7 @@ license = "MIT"
 readme = "README.md"
 keywords = ["derive", "inline", "binary-size", "codegen", "compile-time"]
 categories = ["development-tools::procedural-macro-helpers", "rust-patterns"]
-exclude = ["/plans", "/.github"]
+exclude = ["/plans", "/.github", "/tests/copy_count.rs"]
 
 [lib]
 proc-macro = true
@@ -20,6 +20,7 @@ quote = "1.0.47"
 syn = { version = "3.0.10", default-features = false, features = [
     "clone-impls",
     "derive",
+    "full",
     "parsing",
     "printing",
     "proc-macro",
